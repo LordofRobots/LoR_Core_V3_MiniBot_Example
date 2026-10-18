@@ -1,300 +1,189 @@
 # LoR Core V3 MiniBot Bluetooth Gamepad Example
 
-This example exists to help users get MiniBot projects running quickly on the **LoR Core V3** with as little setup work as possible. It gives a working baseline for Bluetooth gamepad control, motor output configuration, battery monitoring, and system status feedback so a user can start with a known-good project and then expand it for their own robot. Based on the provided code fileciteturn0file0
+Control a MiniBot with a Bluetooth gamepad using the **Lord of Robots LoR Core V3**. This Arduino sketch provides tank-drive control, motor output configuration, battery warnings, and onboard LED status feedback.
 
-## What this code is
+**Tested board selection:** `esp32_bluepad32 → ESP32 Dev Module`.
 
-This is a sample Arduino program for the **Lord of Robots LoR Core V3** that connects to a Bluetooth gamepad through **Bluepad32** and uses that gamepad to control a MiniBot. It also initializes the LoR Core hardware, configures motor output slots, monitors both robot and gamepad battery state, and provides LED feedback for important system states such as startup, pairing, connected, disconnected, and low battery. fileciteturn0file0
+## What you need
 
-## What this code does
+- A LoR Core V3 and MiniBot hardware with compatible motor controllers.
+- A USB **data** cable to connect the LoR Core to your computer.
+- A Bluetooth gamepad supported by [Bluepad32](https://bluepad32.readthedocs.io/en/latest/supported_gamepads/).
+- [Arduino IDE](https://www.arduino.cc/en/software).
 
-At a high level, the code:
+### Dependencies
 
-- Initializes the LoR Core V3 internal hardware features
-- Starts Bluetooth gamepad support
-- Supports a special pairing mode using onboard buttons
-- Configures all 12 output slots as motor outputs
-- Reads joystick values from the connected gamepad
-- Maps joystick values into motor commands
-- Drives the MiniBot in a tank-drive style layout
-- Monitors robot battery voltage
-- Monitors gamepad battery level
-- Uses onboard LEDs to communicate system state and status
-- Stops all outputs when the gamepad disconnects fileciteturn0file0
+| Dependency | Version / installation | Purpose |
+| --- | --- | --- |
+| Bluepad32 | Included in the `esp32_bluepad32` board package | Bluetooth gamepad support |
+| [ESP32Servo](https://github.com/madhephaestus/ESP32Servo) | **3.0.7** through Library Manager | Motor and servo PWM outputs |
+| [FastLED](https://github.com/FastLED/FastLED) | Latest through Library Manager | Onboard addressable LEDs |
 
-## How the MiniBot is controlled
+**Keep ESP32Servo at version 3.0.7 to avoid timing regressions.** Select that version explicitly during installation and keep it when the IDE offers library updates.
 
-This example uses a **tank drive** style control scheme.
+## 1. Set up Arduino IDE
 
-- The **left joystick Y axis** controls the left side of the robot
-- The **right joystick Y axis** controls the right side of the robot
-- Slots **1 to 6** are driven from the right joystick
-- Slots **7 to 12** are driven from the left joystick fileciteturn0file0
+### Add the board package URLs
 
-The code first reads the joystick values from the gamepad, applies optional inversion based on the LoR Core user switch, removes small joystick drift using a deadband, and then maps the joystick values from the Bluepad32 range of about **-512 to 512** into a motor command range of **-100 to 100**. Those mapped values are then sent to the configured motor slots using `MotorSpeed_Set()`. fileciteturn0file0
+1. Open Arduino IDE.
+2. Go to **File → Preferences → Additional Boards Manager URLs**.
+3. Open the URL list editor and add each URL on its own line. Keep any URLs already in your list:
 
-If the gamepad disconnects, the code immediately writes a neutral value to every output slot so the robot stops safely. fileciteturn0file0
+```text
+https://dl.espressif.com/dl/package_esp32_index.json
+https://raw.githubusercontent.com/ricardoquesada/esp32-arduino-lib-builder/master/bluepad32_files/package_esp32_bluepad32_index.json
+```
 
-## Gamepad input functions: `myController->...`
+4. Click **OK** to save.
 
-The variable `myController` is a Bluepad32 controller pointer. It gives access to all of the live gamepad data once a controller is connected. The code includes a reference block showing the main functions available. fileciteturn0file0
+### Install the board packages
 
-### Common button and axis functions
+Open **Tools → Board → Boards Manager** (or the Boards Manager sidebar in Arduino IDE 2), then install both:
 
-#### `myController->buttons()`
-Returns a **bitmask** of the main gamepad buttons currently pressed. This is used when you want to check buttons such as A, B, X, Y, shoulder buttons, or other primary controls.
+- **esp32** by **Espressif Systems**.
+- **esp32_bluepad32** by **Ricardo Quesada**.
 
-Typical use case:
-- Triggering an arm action
-- Starting an intake
-- Firing a mechanism
-- Selecting a mode
+The Bluepad32 package may appear as **ESP32 + Bluepad32** in the IDE. It supplies the Bluetooth stack and `Bluepad32.h`; there is no separate Bluepad32 Library Manager installation for this setup.
 
-#### `myController->dpad()`
-Returns a **bitmask** for the D-pad state.
+### Install the libraries
 
-Typical use case:
-- Step-by-step control
-- Menu navigation
-- Simple directional commands
-- Discrete movement commands
+Open **Sketch → Include Library → Manage Libraries**:
 
-#### `myController->axisX()`
-Left joystick horizontal axis.
+1. Search for **FastLED** and install the latest version.
+2. Search for **ESP32Servo**, select **3.0.7** from its version dropdown, and click **Install**.
 
-Typical use case:
-- Steering
-- Strafing
-- Turret rotation
-- Menu navigation with analog feel
+### Select the board
 
-#### `myController->axisY()`
-Left joystick vertical axis.
+Under **Tools → Board**, choose **esp32_bluepad32 → ESP32 Dev Module**. Depending on the package version, the group may be labeled **ESP32 + Bluepad32 Arduino**.
 
-Typical use case:
-- Left side tank drive
-- Forward/backward motion input
-- Lift or arm speed control
+Make sure the selected **ESP32 Dev Module** belongs to the **Bluepad32** package. The standard `esp32 → ESP32 Dev Module` selection does not provide this sketch's Bluepad32 environment.
 
-#### `myController->axisRX()`
-Right joystick horizontal axis.
+For more detail, see the [Bluepad32 Arduino setup guide](https://bluepad32.readthedocs.io/en/latest/plat_arduino/).
 
-Typical use case:
-- Turning
-- Camera pan
-- Second mechanism analog control
+## 2. Download and open the sketch
 
-#### `myController->axisRY()`
-Right joystick vertical axis.
+1. On this repository's GitHub page, choose **Code → Download ZIP**, then extract the archive.
+2. Rename the extracted folder to **LoR_Core_V3_MiniBot_Example** so it matches the sketch filename.
+3. In Arduino IDE, open **File → Open** and select [LoR_Core_V3_MiniBot_Example.ino](LoR_Core_V3_MiniBot_Example.ino).
 
-Typical use case:
-- Right side tank drive
-- Secondary drive control
-- Lift or arm speed control
+Keep the sketch inside its matching folder:
 
-#### `myController->throttle()`
-Reads the throttle trigger, usually in the range **0 to 1023**.
+```text
+LoR_Core_V3_MiniBot_Example/
+└── LoR_Core_V3_MiniBot_Example.ino
+```
 
-Typical use case:
-- Proportional speed control
-- Variable servo position
-- Trigger-controlled mechanism
+## 3. Upload to the LoR Core V3
 
-#### `myController->brake()`
-Reads the brake trigger, usually in the range **0 to 1023**.
+1. Connect the LoR Core to your computer with a USB data cable.
+2. Confirm the board is set to **esp32_bluepad32 → ESP32 Dev Module**.
+3. Under **Tools → Port**, select the LoR Core's serial port. On Windows this appears as a `COM` port; unplugging and reconnecting the USB cable can help identify it.
+4. Click **Verify** (checkmark) to compile the sketch.
+5. Click **Upload** (right arrow) and wait for completion. The first compile and upload may take **3–5 minutes**, depending on your computer.
+6. Open **Tools → Serial Monitor**, select **115200 baud**, and press **RST** to view startup messages.
 
-Typical use case:
-- Reverse trigger control
-- Secondary proportional control
-- Another analog input for mechanisms
+Uploads normally enter boot mode automatically. If the IDE stays at `Connecting...` or cannot connect:
 
-#### `myController->miscButtons()`
-Returns a bitmask of special buttons such as system, select, start, or similar controller-specific buttons.
+1. Press and hold **BOOT**.
+2. While holding **BOOT**, press and release **RST**.
+3. Release **BOOT**, then retry **Upload**.
+4. Press **RST** after the upload if the sketch does not start automatically.
 
-Typical use case:
-- Mode switching
-- Safety enable
-- Calibration actions
-- Special commands
+If no serial port appears, try another data cable or USB port. On Windows, check **Device Manager → Ports (COM & LPT)**. Install the [CH340 USB serial driver from WCH](https://www.wch-ic.com/download/file?id=65) if needed, then reconnect the board.
 
-### Motion sensor functions
+## 4. Pair your Bluetooth gamepad
 
-These are available if supported by the connected controller:
+1. Power on the LoR Core V3.
+2. Press and hold **User Button A + User Button D**.
+3. While holding both buttons, press and release **RST**.
+4. When the onboard LEDs flash **blue and white**, release A and D.
+5. Put your gamepad into Bluetooth pairing mode using its manufacturer's button sequence.
+6. Wait for a **green flash** to confirm connection. The sketch then leaves pairing mode automatically.
 
-- `myController->gyroX()`
-- `myController->gyroY()`
-- `myController->gyroZ()`
-- `myController->accelX()`
-- `myController->accelY()`
-- `myController->accelZ()`
+Entering pairing mode clears the previously saved Bluetooth keys. After successful pairing, the gamepad should reconnect on future power cycles without repeating these steps.
 
-Typical use case:
-- Motion-based control
-- Tilt control
-- Gesture input
-- Experimental control schemes fileciteturn0file0
+## Driving the MiniBot
 
-## `MotorSpeed_Set()` vs `MotorPosition_Set()`
+The example configures all **12 output slots** as `N20Plus` and uses tank-drive controls:
 
-The code separates motor outputs into two categories:
+| Gamepad input | Outputs |
+| --- | --- |
+| Right joystick Y axis | Slots **1–6** |
+| Left joystick Y axis | Slots **7–12** |
 
-- **Speed-controlled outputs**
-- **Position-controlled outputs** fileciteturn0file0
+The onboard user switch changes the joystick direction mapping. A deadband of **100** removes small stick movements near center, and joystick values are mapped to motor speeds from **-100 to 100**, where **0** is stop.
 
-This is defined by the motor type configured for each slot.
+When no gamepad is connected, the main loop writes a neutral command (`90`) to every output slot. If you adapt the example for positional servos, this also centers those servos.
 
-### `MotorSpeed_Set(uint8_t slot, int Speed_value)`
+## LED status
 
-This function is for devices where the command represents **speed and direction**.
+| LED appearance | Meaning |
+| --- | --- |
+| Icy blue | Waiting for a gamepad connection |
+| Flashing blue and white | Pairing mode |
+| Green flash | Gamepad connected |
+| Rainbow animation | Receiving gamepad control data |
+| Red | Disconnection event or battery warning; check Serial Monitor for details |
 
-Expected input:
-- `-100` to `100`
-- `0` means stop
-- Negative values reverse direction
-- Positive values drive forward fileciteturn0file0
+The sketch also briefly displays startup diagnostic colors. Serial Monitor at **115200 baud** provides the reset reason, battery readings, and joystick values.
 
-The function first checks whether the selected slot is configured as a valid speed-type motor. If not, it does nothing. If valid, it maps `-100 to 100` into the servo-style command range of `0 to 180` and writes that output. fileciteturn0file0
+## Customizing the example
 
-Use `MotorSpeed_Set()` for:
-- Continuous rotation servos
-- N20Plus motor controllers
-- Victor SPX
-- Talon SRX
-- SPARK MAX
-- Other speed-based motor controllers
-- Drive motors
-- Intake motors
-- Flywheels
-- Conveyors
-- Any output where you want continuous motion instead of a target angle fileciteturn0file0
+### Motor types and commands
 
-### `MotorPosition_Set(uint8_t slot, int position_value)`
+Set each output's device type in `setup()` using `ConfigureMotorOutput(slot, type)`. The type determines the PWM frequency, pulse range, and whether speed or position commands are accepted.
 
-This function is for devices where the command represents a **target position**.
+| Function | Input | Use |
+| --- | --- | --- |
+| `MotorSpeed_Set(slot, speed)` | **-100 to 100**; 0 stops | N20Plus, continuous-rotation servos, or compatible speed controllers |
+| `MotorPosition_Set(slot, angle)` | **0 to 180** degrees | Standard positional servos |
 
-Expected input:
-- `0` to `180` degrees fileciteturn0file0
+For example, to use slot 12 for a positional servo:
 
-The function checks whether the selected slot is configured as a valid position-type output. If not, it does nothing. If valid, it writes the constrained position value directly to the output. fileciteturn0file0
+```cpp
+// In setup(), replace ConfigureMotorOutput(12, N20Plus):
+ConfigureMotorOutput(12, STD_SERVO);
 
-Use `MotorPosition_Set()` for:
-- Standard hobby servos
-- Positional MG90 servos
-- Mechanisms that need a specific angle
-- Arms
-- Grippers
-- Gates
-- Linkages
-- Camera tilt or pan systems fileciteturn0file0
+// In the connected-gamepad branch of loop(), replace MotorSpeed_Set(12, MappedLeft):
+MotorPosition_Set(12, map(myController->throttle(), 0, 1023, 0, 180));
+```
 
-### Practical difference
+Choose the motor type and pulse range appropriate for your connected device. Speed and position functions ignore slots configured for the other command type.
 
-Use **`MotorSpeed_Set()`** when you want something to keep spinning.
+### Gamepad inputs
 
-Use **`MotorPosition_Set()`** when you want something to move to and hold a specific angle.
+`myController` provides live Bluepad32 input data. Read it inside the existing connected-gamepad branch of `loop()`.
 
-Examples:
-- Drive wheel motor controller → `MotorSpeed_Set()`
-- Intake roller → `MotorSpeed_Set()`
-- Arm servo → `MotorPosition_Set()`
-- Claw open/close servo → `MotorPosition_Set()` fileciteturn0file0
+| Input methods | Data |
+| --- | --- |
+| `axisX()`, `axisY()` | Left joystick, approximately -512 to 512 |
+| `axisRX()`, `axisRY()` | Right joystick, approximately -512 to 512 |
+| `throttle()`, `brake()` | Triggers, 0 to 1023 |
+| `buttons()`, `dpad()`, `miscButtons()` | Button bitmasks |
+| `gyroX()`, `gyroY()`, `gyroZ()` | Gyroscope readings, if supported |
+| `accelX()`, `accelY()`, `accelZ()` | Accelerometer readings, if supported |
+| `battery()` | Gamepad battery level, if supported |
 
-## Battery monitor functions
+### Battery monitoring
 
-This example includes two separate battery monitoring features.
+`GamePad_BatteryMonitor()` checks the controller battery roughly once per second. A reported value of 0 means unknown; values 1–64 trigger a low-battery warning, 65–128 set the gamepad LED yellow, and values above 128 set it green. LED and rumble feedback depend on controller support.
 
-### 1. Gamepad battery monitor: `GamePad_BatteryMonitor()`
-
-This function checks the controller battery once per second using `myController->battery()`. It then changes the gamepad LED color to show battery status. fileciteturn0file0
-
-Battery status behavior:
-- `0` → unknown battery state, LED set red
-- `<= 64` → low battery, LED red, rumble alert, serial warning, LoR Core LEDs flash red
-- `<= 128` → medium battery, LED yellow
-- `> 128` → good battery, LED green fileciteturn0file0
-
-Why it matters:
-- Warns the operator before the controller dies
-- Helps avoid unexpected disconnects during use
-- Gives visual feedback directly on the gamepad
-
-### 2. Robot battery monitor: `LoRcore_BatteryMonitor()`
-
-This function reads the robot input voltage through the `VIN_SENSE` analog input and converts the ADC reading into an estimated input voltage using the configured slope and offset values. It also compares that measured voltage to a low-voltage threshold based on the battery cell count and per-cell minimum voltage. fileciteturn0file0
-
-In the main loop, it is called as:
+`LoRcore_BatteryMonitor()` estimates robot input voltage using `VIN_SENSE`, `VOLT_SLOPE`, and `VOLT_OFFSET`. The current call in `loop()` is:
 
 ```cpp
 LoRcore_BatteryMonitor(1, 3.0);
 ```
 
-That means:
-- Battery is being treated as a **1-cell system**
-- Low voltage warning threshold is **3.0 V per cell** fileciteturn0file0
+This sets a warning threshold of **1 cell × 3.0 V = 3.0 V**. Adjust the cell count and per-cell threshold to match your battery. Low voltage produces serial and red LED warnings; this function does **not** shut off the motors or disconnect the battery.
 
-If the measured voltage drops below the threshold, the code:
-- Prints a low battery warning to serial
-- Flashes the onboard LEDs red as a warning fileciteturn0file0
+## Troubleshooting
 
-Why it matters:
-- Protects the robot battery from over-discharge
-- Warns the user before the robot becomes unstable
-- Helps diagnose power issues during testing
-
-## Motor slot configuration
-
-Before the robot can be controlled, each output slot must be configured with a motor type using `ConfigureMotorOutput(slot, type)`. In this example, slots **1 through 12** are all configured as `N20Plus`. fileciteturn0file0
-
-That configuration determines:
-- What type of device is connected to the slot
-- Whether the slot accepts speed or position commands
-- PWM frequency
-- Pulse width range
-- Valid control behavior for that slot fileciteturn0file0
-
-This is why `MotorSpeed_Set()` and `MotorPosition_Set()` can safely reject invalid commands for the wrong device type.
-
-## Bluetooth pairing and connection flow
-
-The code supports normal reconnect behavior and a manual pairing mode.
-
-### Normal startup
-On normal startup, Bluepad32 starts and waits for the paired controller to reconnect. fileciteturn0file0
-
-### Pairing mode
-If **User Button A** and **User Button D** are held during reset, the code:
-- Clears saved Bluetooth keys
-- Enables new Bluetooth pairing
-- Flashes the onboard LEDs blue and white
-- Waits until a controller connects
-- Disables new pairing again after connection fileciteturn0file0
-
-This gives the user a simple way to pair a new controller without changing code.
-
-## LED status behavior
-
-The onboard addressable LEDs are used as a status display.
-
-Examples in this program:
-- Green on successful controller connection
-- Red on disconnect
-- Blue/white flashing during pairing mode
-- Rainbow animation while receiving live gamepad control
-- Icy blue while waiting for a gamepad connection
-- Red warning on low battery conditions fileciteturn0file0
-
-## Typical MiniBot workflow
-
-A typical use flow for this example is:
-
-1. Upload the code to the LoR Core V3
-2. Power the board and pair the Bluetooth gamepad if needed
-3. Let the program initialize all configured motor slots
-4. Wait for gamepad connection
-5. Move the left and right joysticks to drive the MiniBot
-6. Watch LEDs and serial output for system status and battery warnings
-7. Expand the example by adding buttons, extra mechanisms, servos, or custom control logic fileciteturn0file0
-
-## Summary
-
-This example is a fast-start control program for getting a MiniBot running with the LoR Core V3 and a Bluetooth gamepad. It handles hardware initialization, Bluetooth pairing and reconnects, joystick reading, tank drive motor control, motor type safety checks, robot battery monitoring, gamepad battery monitoring, and status LEDs in one baseline project. It is intended to be used as a starting point that users can quickly upload, test, understand, and build on. fileciteturn0file0
+| Problem | What to check |
+| --- | --- |
+| `Bluepad32.h` is missing | Install the Bluepad32 board package and select its **ESP32 Dev Module** board. |
+| `ESP32Servo.h` or `FastLED.h` is missing | Install the library through Library Manager; use **ESP32Servo 3.0.7**. |
+| PWM / LEDC errors or unexpected motor timing | Confirm **ESP32Servo 3.0.7** and the Bluepad32 board selection. |
+| No port or upload connection fails | Check the USB data cable, serial port, CH340 driver, and manual BOOT/RST sequence above. Close other programs using the serial port. |
+| Serial Monitor output is unreadable | Set the baud rate to **115200**. |
+| Gamepad will not connect | Use a supported controller, charge it, and repeat the A + D pairing sequence. |
+| Motors do not respond as expected | Check power, output-slot wiring, configured motor types, user switch position, and gamepad connection. |
