@@ -1,6 +1,6 @@
 # LoR Core V3 MiniBot Bluetooth Gamepad Example
 
-Control a MiniBot with a Bluetooth gamepad using the **Lord of Robots LoR Core V3**. This Arduino sketch provides tank-drive control, motor output configuration, battery warnings, and onboard LED status feedback.
+Control a MiniBot with a Bluetooth gamepad using the **Lord of Robots LoR Core V3**. This Arduino sketch provides arcade-drive control, motor output configuration, battery warnings, and onboard LED status feedback.
 
 **Tested board selection:** `esp32_bluepad32 → ESP32 Dev Module`.
 
@@ -104,14 +104,18 @@ Entering pairing mode clears the previously saved Bluetooth keys. After successf
 
 ## Driving the MiniBot
 
-The example configures all **12 output slots** as `N20Plus` and uses tank-drive controls:
+The example configures all **12 output slots** as `N20Plus` and uses **arcade drive**:
 
-| Gamepad input | Outputs |
+| Gamepad input | Action |
 | --- | --- |
-| Right joystick Y axis | Slots **1–6** |
-| Left joystick Y axis | Slots **7–12** |
+| Left joystick up / down (`axisY()`) | Forward / reverse |
+| Right joystick left / right (`axisRX()`) | Turn left / right |
 
-The onboard user switch changes the joystick direction mapping. A deadband of **100** removes small stick movements near center, and joystick values are mapped to motor speeds from **-100 to 100**, where **0** is stop.
+Use both sticks together to steer while driving. With the left stick centered, the right stick turns the robot in place. Left-stick horizontal movement and right-stick vertical movement are unused.
+
+Slots **1–6** drive the **right side**, and slots **7–12** drive the **left side**. The sketch mixes forward and turn commands, then scales both sides together when necessary to keep motor speeds within **-100 to 100** while preserving the steering ratio.
+
+A deadband of **100** on each input removes small stick movements near center. The onboard user switch retains the existing motor direction selection for the mirrored drive motors: **HIGH** uses positive left / negative right commands for forward, and **LOW** reverses both motor outputs. If forward and reverse are swapped for your wiring, change the switch position.
 
 When no gamepad is connected, the main loop writes a neutral command (`90`) to every output slot. If you adapt the example for positional servos, this also centers those servos.
 
