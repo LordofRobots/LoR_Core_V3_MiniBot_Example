@@ -1,5 +1,5 @@
 // Lord of Robots - LoR Core V3 - APR 2 2026
-// Sample MiniBot Control Program with Bluetooth GamePad Interface
+// Sample MiniBot Arcade Drive Program with Bluetooth GamePad Interface
 
 ///////////////////////////////////////////////////////////////////////////////////////////
 //            --- Environment Setup Prerequisites and Important Notes: ---               //
@@ -487,19 +487,31 @@ void loop() {
     // --- Gamepad Battery Monitor ---
     GamePad_BatteryMonitor();
 
-    // --- GamePad Input update ---
-    //checks user switch to invert directions or not.
-    int currentLeft = (digitalRead(User_SW) == HIGH) ? -myController->axisY() : myController->axisY();
-    int currentRight = (digitalRead(User_SW) == HIGH) ? myController->axisRY() : -myController->axisRY();  // INVERTED
+    // --- Arcade drive: left stick Y = forward/reverse, right stick X = turn ---
+    int forward = constrain(-myController->axisY(), -512, 512);  // Stick up is forward
+    int turn = constrain(myController->axisRX(), -512, 512);    // Stick right turns right
 
-    // handles GamePad stick drift (full range -512 to 512)
-    int JoyStick_DEADBAND = 100;
-    if (-JoyStick_DEADBAND < currentLeft && currentLeft < JoyStick_DEADBAND) currentLeft = 0;  // Deadband handling
-    if (-JoyStick_DEADBAND < currentRight && currentRight < JoyStick_DEADBAND) currentRight = 0;
+    // Remove stick drift before mixing (full axis range is approximately -512 to 512).
+    const int JoyStick_DEADBAND = 100;
+    if (abs(forward) < JoyStick_DEADBAND) forward = 0;
+    if (abs(turn) < JoyStick_DEADBAND) turn = 0;
 
-    // converts from Gamepad joysitck values to motor values
-    int MappedLeft = constrain(map(currentLeft, -512, 512, -100, 100), -100, 100);  // Map Gamepad data to Servo range
-    int MappedRight = constrain(map(currentRight, -512, 512, -100, 100), -100, 100);
+    // Positive turn speeds up the left side and slows/reverses the right side.
+    int leftDrive = forward + turn;
+    int rightDrive = forward - turn;
+
+    // Scale both sides together to preserve steering when the mix exceeds full speed.
+    int peak = max(abs(leftDrive), abs(rightDrive));
+    if (peak > 512) {
+      leftDrive = leftDrive * 512 / peak;
+      rightDrive = rightDrive * 512 / peak;
+    }
+
+    // Retain the existing switch-selected polarity for the mirrored drive motors.
+    // HIGH: left positive / right negative for forward; LOW reverses both outputs.
+    int drivePolarity = (digitalRead(User_SW) == HIGH) ? 1 : -1;
+    int MappedLeft = constrain(leftDrive * 100 / 512, -100, 100) * drivePolarity;
+    int MappedRight = -constrain(rightDrive * 100 / 512, -100, 100) * drivePolarity;
 
     // --- motion update ---
     // Speed example:    MotorSpeed_Set(uint8_t slot, int Speed_value); Speed_value = a motor speed; -100 to 100 where 0 is stop
@@ -519,8 +531,8 @@ void loop() {
     MotorSpeed_Set(11, MappedLeft);
     MotorSpeed_Set(12, MappedLeft);
 
-    // view Joystick values in serial monitor
-    Serial.printf("Gamepad Inputs: Left Joystick %d   Right Joystick: %d \n", MappedLeft, MappedRight);
+    // View arcade inputs and final motor commands in Serial Monitor.
+    Serial.printf("Arcade Drive: Forward %d   Turn %d   Left Motor %d   Right Motor %d \n", forward, turn, MappedLeft, MappedRight);
 
     //Example: Control a servo's (slot 12) position with R2 or throttle on gamepad
     // MotorPosition_Set(12, map(myController->throttle(), 0, 1023, 0, 180));
